@@ -17,8 +17,18 @@ read_setting_from_config() {
     fi
 }
 
+# LUKS cannot be ruled out for a generic initramfs.
+use_luks() {
+    local fs
+    [[ $hostonly ]] || return 0
+    for fs in "${host_fs_types[@]}"; do
+        [[ $fs == "crypto_LUKS" ]] && return 0
+    done
+    return 1
+}
+
 use_simpledrm() {
-    local config use_simpledrm config_dirs=()
+    local config use_simpledrm use_simpledrm_no_luks config_dirs=()
     if [[ $hostonly ]]; then
         config_dirs+=("${dracutsysrootdir-}/etc/plymouth/plymouthd.conf")
     fi
@@ -28,6 +38,14 @@ use_simpledrm() {
             return 0
         fi
         if [[ $use_simpledrm == "0" ]]; then
+            return 1
+        fi
+        use_simpledrm_no_luks=$(read_setting_from_config UseSimpledrmNoLuks "$config")
+        if [[ $use_simpledrm_no_luks -ge 1 ]]; then
+            use_luks && return 1
+            return 0
+        fi
+        if [[ $use_simpledrm_no_luks == "0" ]]; then
             return 1
         fi
     done
